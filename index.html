@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nepal Billing System - IRD Compliant</title>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+:root{
+  --bg:#0e1117;--bg2:#161b22;--card:#1c2128;--card2:#22272e;
+  --border:#30363d;--fg:#e6edf3;--muted:#8b949e;
+  --accent:#e63946;--accent2:#c1121f;--green:#2d6a4f;--green-l:#40916c;
+  --gold:#f0a500;--blue:#1d4ed8;--blue-l:#3b82f6;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Mukta',sans-serif;background:var(--bg);color:var(--fg);min-height:100vh;overflow-x:hidden}
+.mono{font-family:'JetBrains Mono',monospace}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.sidebar{width:260px;min-height:100vh;background:var(--bg2);border-right:1px solid var(--border);position:fixed;left:0;top:0;z-index:50;transition:transform .3s ease}
+.sidebar.closed{transform:translateX(-260px)}
+.main-content{margin-left:260px;min-height:100vh;transition:margin-left .3s ease}
+.main-content.expanded{margin-left:0}
+.nav-item{display:flex;align-items:center;gap:12px;padding:10px 20px;cursor:pointer;transition:all .2s;border-left:3px solid transparent;color:var(--muted);font-size:15px;font-weight:500}
+.nav-item:hover{background:rgba(230,57,70,.08);color:var(--fg);border-left-color:var(--accent)}
+.nav-item.active{background:rgba(230,57,70,.12);color:var(--accent);border-left-color:var(--accent)}
+.nav-item i{width:20px;text-align:center;font-size:14px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;position:relative;overflow:hidden;transition:transform .2s,border-color .2s}
+.stat-card:hover{transform:translateY(-2px);border-color:var(--accent)}
+.stat-card::after{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent)}
+.stat-card.green::after{background:var(--green-l)}
+.stat-card.gold::after{background:var(--gold)}
+.stat-card.blue::after{background:var(--blue-l)}
+.data-table{width:100%;border-collapse:separate;border-spacing:0}
+.data-table thead th{background:var(--bg2);padding:10px 14px;text-align:left;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
+.data-table tbody td{padding:10px 14px;border-bottom:1px solid var(--border);font-size:14px;vertical-align:middle}
+.data-table tbody tr{transition:background .15s}
+.data-table tbody tr:hover{background:rgba(230,57,70,.05)}
+.form-input{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--fg);font-size:14px;font-family:'Mukta',sans-serif;width:100%;transition:border-color .2s}
+.form-input:focus{outline:none;border-color:var(--accent)}
+.form-input::placeholder{color:var(--muted)}
+select.form-input{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b949e' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+.btn{padding:8px 18px;border-radius:8px;font-size:14px;font-weight:600;font-family:'Mukta',sans-serif;cursor:pointer;border:none;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent2);transform:translateY(-1px)}
+.btn-secondary{background:var(--card2);color:var(--fg);border:1px solid var(--border)}
+.btn-secondary:hover{border-color:var(--accent);color:var(--accent)}
+.btn-sm{padding:5px 12px;font-size:12px;border-radius:6px}
+.btn-danger{background:#7f1d1d;color:#fca5a5}
+.btn-danger:hover{background:#991b1b}
+.badge{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.badge-sale{background:rgba(230,57,70,.15);color:#f87171}
+.badge-purchase{background:rgba(59,130,246,.15);color:#60a5fa}
+.badge-payment{background:rgba(240,165,0,.15);color:#fbbf24}
+.badge-receipt{background:rgba(64,145,108,.15);color:#6ee7b7}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:100;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}
+.modal-overlay.show{opacity:1;pointer-events:all}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:14px;width:95%;max-width:800px;max-height:90vh;overflow-y:auto;transform:scale(.95);transition:transform .25s}
+.modal-overlay.show .modal-box{transform:scale(1)}
+.toast-container{position:fixed;top:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.toast{padding:12px 20px;border-radius:10px;font-size:14px;font-weight:500;display:flex;align-items:center;gap:10px;animation:slideIn .3s ease;min-width:280px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.toast-success{background:var(--green);color:#fff}
+.toast-error{background:var(--accent2);color:#fff}
+.toast-info{background:var(--blue);color:#fff}
+@keyframes slideIn{from{transform:translateX(100px);opacity:0}to{transform:translateX(0);opacity:1}}
+@media print{.sidebar,.no-print{display:none!important}.main-content{margin-left:0!important}body{background:#fff;color:#000}}
+@media(max-width:768px){.sidebar{transform:translateX(-260px)}.sidebar.open{transform:translateX(0)}.main-content{margin-left:0!important}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.fade-up{animation:fadeUp .4s ease forwards}
+.fade-up-d1{animation-delay:.1s;opacity:0}
+.fade-up-d2{animation-delay:.2s;opacity:0}
+.fade-up-d3{animation-delay:.3s;opacity:0}
+.glow-dot{width:8px;height:8px;border-radius:50%;display:inline-block;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.line-table{width:100%}
+.line-table th{padding:8px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--border);text-align:left}
+.line-table td{padding:6px}
+.line-table input,.line-table select{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 8px;color:var(--fg);font-size:13px;font-family:'Mukta',sans-serif;width:100%}
+.line-table input:focus,.line-table select:focus{outline:none;border-color:var(--accent)}
+.bs-date{font-size:12px;color:var(--gold);margin-top:4px;font-weight:500}
+</style>
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+  <div style="padding:20px;border-bottom:1px solid var(--border)">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:38px;height:38px;background:var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center"><i class="fas fa-landmark" style="color:#fff;font-size:16px"></i></div>
+      <div><div style="font-weight:700;font-size:16px;color:var(--fg)">Nepal Billing</div><div style="font-size:11px;color:var(--muted)">IRD Compliant System</div></div>
+    </div>
+  </div>
+  <div style="padding:12px 0">
+    <div style="padding:6px 20px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600">Main</div>
+    <div class="nav-item active" data-page="dashboard"><i class="fas fa-chart-pie"></i>Dashboard</div>
+    <div style="padding:12px 20px 6px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600">Transactions</div>
+    <div class="nav-item" data-page="purchase"><i class="fas fa-cart-shopping"></i>Purchase Entry</div>
+    <div class="nav-item" data-page="sale"><i class="fas fa-file-invoice-dollar"></i>Sale Entry</div>
+    <div class="nav-item" data-page="payment"><i class="fas fa-arrow-right-from-bracket"></i>Payment Entry</div>
+    <div class="nav-item" data-page="receipt"><i class="fas fa-arrow-right-to-bracket"></i>Receipt Entry</div>
+    <div style="padding:12px 20px 6px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600">Master</div>
+    <div class="nav-item" data-page="parties"><i class="fas fa-users"></i>Parties (Ledger)</div>
+    <div class="nav-item" data-page="products"><i class="fas fa-boxes-stacked"></i>Products</div>
+    <div style="padding:12px 20px 6px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-weight:600">Reports</div>
+    <div class="nav-item" data-page="reports"><i class="fas fa-chart-bar"></i>Reports</div>
+  </div>
+</aside>
+
+<div class="main-content" id="mainContent">
+  <header style="background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:40">
+    <button onclick="toggleSidebar()" style="background:none;border:none;color:var(--fg);font-size:18px;cursor:pointer" class="no-print"><i class="fas fa-bars"></i></button>
+    <div style="flex:1"><span id="pageTitle" style="font-weight:700;font-size:18px">Dashboard</span></div>
+    <div style="display:flex;align-items:center;gap:12px;text-align:right" class="no-print">
+      <div>
+        <div style="font-size:12px;color:var(--muted)" id="sysDateAD"></div>
+        <div style="font-size:13px;font-weight:600;color:var(--gold)" id="sysDateBS"></div>
+      </div>
+      <span class="glow-dot" style="background:var(--green-l)"></span>
+    </div>
+  </header>
+  <main id="contentArea" style="padding:24px"></main>
+</div>
+
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box" id="modalBox"></div>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ====== NEPALI CALENDAR (BS) CONVERTER ======
+// Data: Days in each month for years 2050-2090 BS
+var BS_CALENDAR_DATA = {
+  2050:[31,31,32,31,31,31,30,29,30,29,30,30],2051:[31,31,32,32,31,30,30,29,30,29,30,30],2052:[31,32,31,32,31,30,30,30,29,29,30,30],2053:[31,32,31,32,31,30,30,30,29,30,29,31],2054:[31,31,32,31,31,31,30,29,30,29,30,30],2055:[31,31,32,32,31,30,30,29,30,29,30,30],2056:[31,32,31,32,31,30,30,30,29,29,30,30],2057:[31,32,31,32,31,30,30,30,29,30,29,31],2058:[31,31,32,31,31,31,30,29,30,29,30,30],2059:[31,31,32,32,31,30,30,29,30,29,30,30],2060:[31,32,31,32,31,30,30,30,29,29,30,30],2061:[31,32,31,32,31,30,30,30,29,30,29,31],2062:[31,31,32,31,31,31,30,29,30,29,30,30],2063:[31,31,32,32,31,30,30,29,30,29,30,30],2064:[31,32,31,32,31,30,30,30,29,29,30,30],2065:[31,32,31,32,31,30,30,30,29,30,29,31],2066:[31,31,32,31,31,31,30,29,30,29,30,30],2067:[31,31,32,32,31,30,30,29,30,29,30,30],2068:[31,32,31,32,31,30,30,30,29,29,30,30],2069:[31,32,31,32,31,30,30,30,29,30,29,31],2070:[31,31,32,31,31,31,30,29,30,29,30,30],2071:[31,31,32,32,31,30,30,29,30,29,30,30],2072:[31,32,31,32,31,30,30,30,29,29,30,30],2073:[31,32,31,32,31,30,30,30,29,30,29,31],2074:[31,31,32,31,31,31,30,29,30,29,30,30],2075:[31,31,32,32,31,30,30,29,30,29,30,30],2076:[31,32,31,32,31,30,30,30,29,29,30,30],2077:[31,31,32,31,31,31,30,29,30,29,30,30],2078:[31,31,32,32,31,30,30,29,30,29,30,30],2079:[31,32,31,32,31,30,30,30,29,29,30,30],2080:[31,32,31,32,31,30,30,30,29,30,29,31],2081:[31,31,32,31,31,31,30,29,30,29,30,30],2082:[31,31,32,32,31,30,30,29,30,29,30,30],2083:[31,32,31,32,31,30,30,30,29,29,30,30],2084:[31,32,31,32,31,30,30,30,29,30,29,31],2085:[31,31,32,31,31,31,30,29,30,29,30,30],2086:[31,31,32,32,31,30,30,29,30,29,30,30],2087:[31,32,31,32,31,30,30,30,29,29,30,30],2088:[31,32,31,32,31,30,30,30,29,30,29,31],2089:[31,31,32,31,31,31,30,29,30,29,30,30],2090:[31,31,32,32,31,30,30,29,30,29,30,30]
+};
+var BS_MONTHS = ["Baisakh","Jestha","Ashadh","Shrawan","Bhadra","Ashwin","Kartik","Mangsir","Poush","Magh","Falgun","Chaitra"];
+
+function adToBs(adY, adM, adD) {
+  // Reference: 1943/4/14 AD = 2000/1/1 BS
+  var refAdY = 1943, refAdM = 4, refAdD = 14;
+  var refBsY = 2000, refBsM = 1, refBsD = 1;
+  
+  var adDate = new Date(adY, adM - 1, adD);
+  var refDate = new Date(refAdY, refAdM - 1, refAdD);
+  var diffDays = Math.round((adDate - refDate) / (1000 * 60 * 60 * 24));
+  
+  if (diffDays < 0) return { year: 0, month: 0, day: 0, monthName: '' };
+  
+  var bsY = refBsY, bsM = refBsM, bsD = refBsD;
+  
+  while (diffDays > 0) {
+    var daysInMonth = BS_CALENDAR_DATA[bsY] ? BS_CALENDAR_DATA[bsY][bsM - 1] : 30;
+    if (diffDays >= daysInMonth - bsD + 1) {
+      diffDays -= (daysInMonth - bsD + 1);
+      bsD = 1;
+      bsM++;
+      if (bsM > 12) { bsM = 1; bsY++; }
+    } else {
+      bsD += diffDays;
+      diffDays = 0;
+    }
+  }
+  
+  return { year: bsY, month: bsM, day: bsD, monthName: BS_MONTHS[bsM - 1] };
+}
+
+function formatBsDate(bsObj) {
+  if(!bsObj || !bsObj.year) return '';
+  return bsObj.year + ' ' + bsObj.monthName + ' ' + bsObj.day;
+}
+
+
+// ====== DATA LAYER ======
+var DB_KEY = 'nepalBilling_ird';
+var memoryDB = null;
+
+function getDefaultDB() {
+  return {
+    company: { name: 'Nepal Trading Pvt. Ltd.', pan: '301234567', address: 'Kathmandu, Nepal', fy: '2081/82' },
+    parties: [
+      { id: 1, name: 'Himalayan Suppliers', pan: '600123456', address: 'Biratnagar', type: 'both', phone: '021-523456' },
+      { id: 2, name: 'Kathmandu Retail Mart', pan: '401234567', address: 'Kathmandu', type: 'both', phone: '01-4234567' },
+      { id: 3, name: 'Pokhara Wholesalers', pan: '500123456', address: 'Pokhara', type: 'supplier', phone: '061-523456' },
+      { id: 4, name: 'Chitwan Traders', pan: '441234567', address: 'Bharatpur', type: 'customer', phone: '056-523456' }
+    ],
+    products: [
+      { id: 1, name: 'Electronics Goods', unit: 'Pcs', vatRate: 13, price: 1000 },
+      { id: 2, name: 'Construction Materials', unit: 'Kg', vatRate: 13, price: 120 },
+      { id: 3, name: 'Office Supplies', unit: 'Pcs', vatRate: 13, price: 500 },
+      { id: 4, name: 'Agricultural Products', unit: 'Kg', vatRate: 0, price: 80 }
+    ],
+    purchases: [
+      { id: 1, billNo: 'PUR-001', date: '2024-05-15', partyId: 1, items:[{desc:'Electronics Goods',qty:50,rate:1000,amt:50000,vatP:13,vatAmt:6500}], subtotal:50000, vatTotal:6500, grandTotal:56500, remarks:'Regular purchase' }
+    ],
+    sales: [
+      { id: 1, billNo: 'SAL-001', date: '2024-06-01', partyId: 2, items:[{desc:'Electronics Goods',qty:20,rate:1400,amt:28000,vatP:13,vatAmt:3640}], subtotal:28000, vatTotal:3640, grandTotal:31640, remarks:'' }
+    ],
+    payments: [
+      { id: 1, voucherNo: 'PAY-001', date: '2024-05-20', partyId: 1, amount: 30000, mode: 'Bank Transfer', bankName: 'Nabil Bank', remarks:'Partial payment' }
+    ],
+    receipts: [
+      { id: 1, voucherNo: 'RCT-001', date: '2024-06-10', partyId: 2, amount: 25000, mode: 'Bank Transfer', bankName: 'Global IME Bank', remarks:'Advance received' }
+    ],
+    nextIds: { purchase: 2, sale: 2, payment: 2, receipt: 2, party: 5, product: 5 }
+  };
+}
+
+function loadDB() {
+  if (memoryDB) return memoryDB;
+  try {
+    var raw = localStorage.getItem(DB_KEY);
+    if (raw) { var parsed = JSON.parse(raw); if (parsed && parsed.parties) { memoryDB = parsed; return memoryDB; } }
+  } catch (e) { console.warn("localStorage blocked. Using memory."); }
+  memoryDB = getDefaultDB();
+  try { localStorage.setItem(DB_KEY, JSON.stringify(memoryDB)); } catch(e) {}
+  return memoryDB;
+}
+
+function saveDB(db) { memoryDB = db; try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch(e) {} }
+
+var DB = loadDB();
+
+// ====== HELPERS ======
+function fmt(n) { return Number(n).toLocaleString('en-NP', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+function fmtDate(d) {
+  if(!d) return '-';
+  try {
+    var parts = d.split('-');
+    var ad = new Date(parts[0], parts[1]-1, parts[2]);
+    var adStr = ad.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' });
+    var bs = adToBs(parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2]));
+    return adStr + '<br><span class="bs-date">' + formatBsDate(bs) + '</span>';
+  } catch(e) { return d; }
+}
+
+function getParty(id) { return DB.parties.find(function(p) { return p.id === id; }) || { name: 'Unknown', pan: '' }; }
+
+function toast(msg, type) {
+  type = type || 'success';
+  var c = document.getElementById('toastContainer');
+  var el = document.createElement('div');
+  el.className = 'toast toast-' + type;
+  el.innerHTML = '<i class="fas fa-' + (type==='success'?'check-circle':type==='error'?'exclamation-circle':'info-circle') + '"></i>' + msg;
+  c.appendChild(el);
+  setTimeout(function() { if(el.parentNode) el.remove(); }, 3000);
+}
+
+function updateBsHint(inputId, hintId) {
+  var dateVal = document.getElementById(inputId).value;
+  var hintEl = document.getElementById(hintId);
+  if(dateVal && hintEl) {
+    var parts = dateVal.split('-');
+    var bs = adToBs(parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2]));
+    hintEl.textContent = formatBsDate(bs) + ' BS';
+  } else if(hintEl) {
+    hintEl.textContent = '';
+  }
+}
+
+// ====== NAVIGATION ======
+var currentPage = 'dashboard';
+document.querySelectorAll('.nav-item').forEach(function(item) { item.addEventListener('click', function() { navigateTo(this.dataset.page); }); });
+
+function navigateTo(page) {
+  currentPage = page;
+  document.querySelectorAll('.nav-item').forEach(function(n) { n.classList.remove('active'); });
+  var activeNav = document.querySelector('.nav-item[data-page="' + page + '"]');
+  if(activeNav) activeNav.classList.add('active');
+  document.getElementById('pageTitle').textContent = { dashboard:'Dashboard', purchase:'Purchase Entry', sale:'Sale Entry', payment:'Payment Entry', receipt:'Receipt Entry', parties:'Parties / Ledger', products:'Products', reports:'Reports' }[page] || page;
+  renderPage(page);
+  if (window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open');
+}
+
+function toggleSidebar() { var sb = document.getElementById('sidebar'); if (window.innerWidth <= 768) { sb.classList.toggle('open'); } else { sb.classList.toggle('closed'); document.getElementById('mainContent').classList.toggle('expanded'); } }
+
+// ====== RENDER PAGES ======
+function renderPage(page) { var area = document.getElementById('contentArea'); if(!area) return; var r = { dashboard:renderDashboard, purchase:renderPurchase, sale:renderSale, payment:renderPayment, receipt:renderReceipt, parties:renderParties, products:renderProducts, reports:renderReports }; if (r[page]) r[page](area); }
+
+function renderDashboard(area) {
+  var tP = DB.purchases.reduce(function(s,p){return s+p.grandTotal},0);
+  var tS = DB.sales.reduce(function(s,p){return s+p.grandTotal},0);
+  var tPay = DB.payments.reduce(function(s,p){return s+p.amount},0);
+  var tR = DB.receipts.reduce(function(s,p){return s+p.amount},0);
+  var vP = DB.purchases.reduce(function(s,p){return s+p.vatTotal},0);
+  var vS = DB.sales.reduce(function(s,p){return s+p.vatTotal},0);
+  area.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:24px"><div class="stat-card fade-up"><div style="font-size:12px;color:var(--muted);text-transform:uppercase">Purchases</div><div style="font-size:24px;font-weight:800;margin-top:4px" class="mono">Rs. '+fmt(tP)+'</div></div><div class="stat-card green fade-up fade-up-d1"><div style="font-size:12px;color:var(--muted);text-transform:uppercase">Sales</div><div style="font-size:24px;font-weight:800;margin-top:4px" class="mono">Rs. '+fmt(tS)+'</div></div><div class="stat-card gold fade-up fade-up-d2"><div style="font-size:12px;color:var(--muted);text-transform:uppercase">Payments</div><div style="font-size:24px;font-weight:800;margin-top:4px" class="mono">Rs. '+fmt(tPay)+'</div></div><div class="stat-card blue fade-up fade-up-d3"><div style="font-size:12px;color:var(--muted);text-transform:uppercase">Receipts</div><div style="font-size:24px;font-weight:800;margin-top:4px" class="mono">Rs. '+fmt(tR)+'</div></div></div><div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px"><div style="font-weight:700;font-size:16px;margin-bottom:16px"><i class="fas fa-landmark" style="color:var(--accent);margin-right:8px"></i>VAT Summary (IRD)</div><div style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;padding:10px 14px;background:rgba(59,130,246,.08);border-radius:8px"><span>Input VAT (Purchase)</span><span class="mono" style="color:var(--blue-l);font-weight:600">Rs. '+fmt(vP)+'</span></div><div style="display:flex;justify-content:space-between;padding:10px 14px;background:rgba(64,145,108,.08);border-radius:8px"><span>Output VAT (Sales)</span><span class="mono" style="color:var(--green-l);font-weight:600">Rs. '+fmt(vS)+'</span></div><div style="display:flex;justify-content:space-between;padding:12px 14px;background:rgba(230,57,70,.1);border-radius:8px;border:1px dashed var(--accent)"><span style="font-weight:700">Net VAT Payable</span><span class="mono" style="font-weight:800;font-size:18px;color:var(--accent)">Rs. '+fmt(vS-vP)+'</span></div></div></div>';
+}
+
+function renderPurchase(a) { renderTransactionPage(a, 'purchase'); }
+function renderSale(a) { renderTransactionPage(a, 'sale'); }
+
+function renderTransactionPage(area, type) {
+  var isP = type === 'purchase'; var data = isP ? DB.purchases : DB.sales; var label = isP ? 'Purchase' : 'Sale'; var color = isP ? 'var(--blue-l)' : 'var(--accent)';
+  var rows = '';
+  if(data.length===0) rows='<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:40px">No entries</td></tr>';
+  else data.forEach(function(r){ var pr=getParty(r.partyId); rows+='<tr><td class="mono" style="font-weight:600;color:'+color+'">'+r.billNo+'</td><td>'+fmtDate(r.date)+'</td><td style="font-weight:500">'+pr.name+'</td><td class="mono" style="color:var(--muted)">'+pr.pan+'</td><td class="mono">Rs. '+fmt(r.subtotal)+'</td><td class="mono" style="color:var(--gold)">Rs. '+fmt(r.vatTotal)+'</td><td class="mono" style="font-weight:700">Rs. '+fmt(r.grandTotal)+'</td><td><button onclick="viewTransaction(\''+type+'\','+r.id+')" class="btn btn-sm btn-secondary"><i class="fas fa-eye"></i></button> <button onclick="deleteTransaction(\''+type+'\','+r.id+')" class="btn btn-sm btn-danger"><i class="fas fa-trash"></i></button></td></tr>'; });
+  area.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px"><span style="font-size:13px;color:var(--muted)">'+label+' Register</span><button onclick="openTransactionModal(\''+type+'\')" class="btn btn-primary"><i class="fas fa-plus"></i>New '+label+'</button></div><div style="background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden"><div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Bill</th><th>Date (AD / BS)</th><th>Party</th><th>PAN</th><th>Taxable</th><th>VAT</th><th>Total</th><th>Act</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+}
+
+function renderPayment(a) { renderVoucherPage(a, 'payment'); }
+function renderReceipt(a) { renderVoucherPage(a, 'receipt'); }
+
+function renderVoucherPage(area, type) {
+  var isP=type==='payment'; var data=isP?DB.payments:DB.receipts; var label=isP?'Payment':'Receipt'; var color=isP?'var(--gold)':'var(--green-l)';
+  var rows='';
+  if(data.length===0) rows='<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:40px">No entries</td></tr>';
+  else data.forEach(function(r){ var pr=getParty(r.partyId); rows+='<tr><td class="mono" style="font-weight:600;color:'+color+'">'+r.voucherNo+'</td><td>'+fmtDate(r.date)+'</td><td>'+pr.name+'</td><td class="mono" style="color:var(--muted)">'+pr.pan+'</td><td class="mono" style="font-weight:700">Rs. '+fmt(r.amount)+'</td><td>'+r.mode+'</td><td>'+(r.bankName||'-')+'</td><td>'+(r.remarks||'-')+'</td><td><button onclick="viewVoucher(\''+type+'\','+r.id+')" class="btn btn-sm btn-secondary"><i class="fas fa-eye"></i></button> <button onclick="deleteTransaction(\''+type+'\','+r.id+')" class="btn btn-sm btn-danger"><i class="fas fa-trash"></i></button></td></tr>'; });
+  area.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px"><span style="font-size:13px;color:var(--muted)">'+label+' Register</span><button onclick="openTransactionModal(\''+type+'\')" class="btn btn-primary"><i class="fas fa-plus"></i>New '+label+'</button></div><div style="background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden"><div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Voucher</th><th>Date (AD / BS)</th><th>Party</th><th>PAN</th><th>Amount</th><th>Mode</th><th>Bank</th><th>Remarks</th><th>Act</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+}
+
+function renderParties(area) {
+  var rows=''; DB.parties.forEach(function(p){ rows+='<tr><td style="font-weight:600">'+p.name+'</td><td class="mono" style="color:var(--gold)">'+p.pan+'</td><td>'+p.address+'</td><td>'+p.type+'</td><td>'+p.phone+'</td><td><button onclick="openPartyModal('+p.id+')" class="btn btn-sm btn-secondary"><i class="fas fa-edit"></i></button> <button onclick="deleteParty('+p.id+')" class="btn btn-sm btn-danger"><i class="fas fa-trash"></i></button></td></tr>'; });
+  area.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px"><span style="font-size:13px;color:var(--muted)">Parties</span><button onclick="openPartyModal()" class="btn btn-primary"><i class="fas fa-plus"></i>New Party</button></div><div style="background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden"><table class="data-table"><thead><tr><th>Name</th><th>PAN</th><th>Address</th><th>Type</th><th>Phone</th><th>Act</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+
+function renderProducts(area) {
+  var rows=''; DB.products.forEach(function(p){ rows+='<tr><td style="font-weight:600">'+p.name+'</td><td>'+p.unit+'</td><td style="color:var(--gold)">'+p.vatRate+'%</td><td class="mono">Rs. '+fmt(p.price)+'</td><td><button onclick="openProductModal('+p.id+')" class="btn btn-sm btn-secondary"><i class="fas fa-edit"></i></button> <button onclick="deleteProduct('+p.id+')" class="btn btn-sm btn-danger"><i class="fas fa-trash"></i></button></td></tr>'; });
+  area.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px"><span style="font-size:13px;color:var(--muted)">Products</span><button onclick="openProductModal()" class="btn btn-primary"><i class="fas fa-plus"></i>New Product</button></div><div style="background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden"><table class="data-table"><thead><tr><th>Name</th><th>Unit</th><th>VAT</th><th>Price</th><th>Act</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+
+function renderReports(area) {
+  var vP=DB.purchases.reduce(function(s,p){return s+p.vatTotal},0); var vS=DB.sales.reduce(function(s,p){return s+p.vatTotal},0);
+  area.innerHTML='<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px"><div style="font-weight:700;font-size:16px;margin-bottom:20px"><i class="fas fa-landmark" style="color:var(--accent);margin-right:8px"></i>VAT Return (IRD)</div><div style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;padding:10px 14px;background:rgba(59,130,246,.08);border-radius:8px"><span>Input VAT</span><span class="mono" style="color:var(--blue-l);font-weight:600">Rs. '+fmt(vP)+'</span></div><div style="display:flex;justify-content:space-between;padding:10px 14px;background:rgba(64,145,108,.08);border-radius:8px"><span>Output VAT</span><span class="mono" style="color:var(--green-l);font-weight:600">Rs. '+fmt(vS)+'</span></div><div style="display:flex;justify-content:space-between;padding:12px 14px;background:rgba(230,57,70,.1);border-radius:8px;border:1px dashed var(--accent)"><span style="font-weight:700">Net Payable</span><span class="mono" style="font-weight:800;font-size:18px;color:var(--accent)">Rs. '+fmt(vS-vP)+'</span></div></div></div>';
+}
+
+// ====== MODALS ======
+function openModal(html) { document.getElementById('modalBox').innerHTML = html; document.getElementById('modalOverlay').classList.add('show'); }
+function closeModal() { document.getElementById('modalOverlay').classList.remove('show'); }
+
+function openTransactionModal(type) { if (type === 'purchase' || type === 'sale') openPurchaseSaleModal(type); else openVoucherModal(type); }
+
+var lineCount = 1;
+function openPurchaseSaleModal(type) {
+  var isP=type==='purchase'; var label=isP?'Purchase':'Sale'; var prefix=isP?'PUR':'SAL'; var billNo=prefix+'-'+String(DB.nextIds[type]).padStart(3,'0'); var today=new Date().toISOString().split('T')[0];
+  var pOpts=''; DB.parties.forEach(function(p){ pOpts+='<option value="'+p.id+'">'+p.name+' (PAN: '+p.pan+')</option>'; }); lineCount=1;
+  openModal('<div style="padding:24px"><div style="font-weight:700;font-size:18px;margin-bottom:20px"><i class="fas fa-'+(isP?'cart-shopping':'file-invoice-dollar')+'" style="color:'+(isP?'var(--blue-l)':'var(--accent)')+';margin-right:8px"></i>New '+label+'</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px"><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Bill No.</label><input id="txBillNo" class="form-input mono" value="'+billNo+'" readonly></div><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Date (AD)</label><input id="txDate" type="date" class="form-input" value="'+today+'" onchange="updateBsHint(\'txDate\',\'txDateBs\')"><div id="txDateBs" class="bs-date"></div></div><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Party</label><select id="txParty" class="form-input"><option value="">-- Select --</option>'+pOpts+'</select></div></div><div style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span style="font-weight:600">Line Items</span><button onclick="addLineItem()" class="btn btn-sm btn-secondary"><i class="fas fa-plus"></i>Add</button></div><div style="overflow-x:auto"><table class="line-table" id="lineItemsTable"><thead><tr><th style="width:30%">Desc</th><th style="width:10%">Qty</th><th style="width:15%">Rate</th><th style="width:15%">Amt</th><th style="width:10%">VAT%</th><th style="width:15%">VAT Amt</th><th style="width:5%"></th></tr></thead><tbody id="lineItemsBody"><tr data-row="0"><td><input type="text" placeholder="Item" onchange="calcLine(0)"></td><td><input type="number" value="1" min="1" oninput="calcLine(0)"></td><td><input type="number" value="0" min="0" oninput="calcLine(0)"></td><td><input type="text" value="0.00" readonly style="background:var(--card2)"></td><td><select onchange="calcLine(0)"><option value="13" selected>13%</option><option value="0">0%</option></select></td><td><input type="text" value="0.00" readonly style="background:var(--card2)"></td><td><button onclick="removeLine(0)" style="background:none;border:none;color:var(--accent);cursor:pointer"><i class="fas fa-trash"></i></button></td></tr></tbody></table></div></div><div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><span style="color:var(--muted)">Subtotal</span><span class="mono" id="txSubtotal">0.00</span></div><div style="display:flex;justify-content:space-between;margin-bottom:8px"><span style="color:var(--muted)">VAT</span><span class="mono" id="txVatTotal" style="color:var(--gold)">0.00</span></div><div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px"><span style="font-weight:700">Grand Total</span><span class="mono" style="font-weight:800;font-size:18px;color:var(--accent)" id="txGrandTotal">0.00</span></div></div><div style="margin-bottom:16px"><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Remarks</label><input id="txRemarks" class="form-input"></div><div style="display:flex;gap:10px;justify-content:flex-end"><button onclick="closeModal()" class="btn btn-secondary">Cancel</button><button onclick="saveTransaction(\''+type+'\')" class="btn btn-primary"><i class="fas fa-save"></i>Save</button></div></div>');
+  updateBsHint('txDate','txDateBs');
+}
+
+function addLineItem() { var i=lineCount++; var tbody=document.getElementById('lineItemsBody'); if(!tbody)return; var row=tbody.insertRow(); row.dataset.row=i; row.innerHTML='<td><input type="text" placeholder="Item" onchange="calcLine('+i+')"></td><td><input type="number" value="1" min="1" oninput="calcLine('+i+')"></td><td><input type="number" value="0" min="0" oninput="calcLine('+i+')"></td><td><input type="text" value="0.00" readonly style="background:var(--card2)"></td><td><select onchange="calcLine('+i+')"><option value="13">13%</option><option value="0">0%</option></select></td><td><input type="text" value="0.00" readonly style="background:var(--card2)"></td><td><button onclick="removeLine('+i+')" style="background:none;border:none;color:var(--accent);cursor:pointer"><i class="fas fa-trash"></i></button></td>'; }
+function removeLine(i) { var row=document.querySelector('tr[data-row="'+i+'"]'); if(row&&document.querySelectorAll('#lineItemsBody tr').length>1){row.remove();recalcTotals();} }
+function calcLine(i) { var row=document.querySelector('tr[data-row="'+i+'"]'); if(!row)return; var inputs=row.querySelectorAll('input'); var select=row.querySelector('select'); var qty=parseFloat(inputs[1].value)||0; var rate=parseFloat(inputs[2].value)||0; var amt=qty*rate; var vatP=parseFloat(select.value)||0; inputs[3].value=amt.toFixed(2); inputs[5].value=(amt*vatP/100).toFixed(2); recalcTotals(); }
+function recalcTotals() { var subtotal=0,vatTotal=0; document.querySelectorAll('#lineItemsBody tr').forEach(function(row){var inputs=row.querySelectorAll('input'); subtotal+=parseFloat(inputs[3].value)||0; vatTotal+=parseFloat(inputs[5].value)||0; }); var s=document.getElementById('txSubtotal'); var v=document.getElementById('txVatTotal'); var g=document.getElementById('txGrandTotal'); if(s)s.textContent=fmt(subtotal); if(v)v.textContent=fmt(vatTotal); if(g)g.textContent=fmt(subtotal+vatTotal); }
+
+function saveTransaction(type) {
+  var isP=type==='purchase'; var billNo=document.getElementById('txBillNo').value; var date=document.getElementById('txDate').value; var partyId=parseInt(document.getElementById('txParty').value); var remarks=document.getElementById('txRemarks').value;
+  if(!date||!partyId){toast('Fill date and party','error');return;}
+  var items=[],subtotal=0,vatTotal=0;
+  document.querySelectorAll('#lineItemsBody tr').forEach(function(row){var inputs=row.querySelectorAll('input');var select=row.querySelector('select');var desc=inputs[0].value.trim();if(!desc)return;var qty=parseFloat(inputs[1].value)||0;var rate=parseFloat(inputs[2].value)||0;var amt=qty*rate;var vatP=parseFloat(select.value)||0;var vatAmt=amt*vatP/100;items.push({desc:desc,qty:qty,rate:rate,amt:amt,vatP:vatP,vatAmt:vatAmt});subtotal+=amt;vatTotal+=vatAmt;});
+  if(items.length===0){toast('Add items','error');return;}
+  var record={id:DB.nextIds[type],billNo:billNo,date:date,partyId:partyId,items:items,subtotal:subtotal,vatTotal:vatTotal,grandTotal:subtotal+vatTotal,remarks:remarks};
+  if(isP)DB.purchases.push(record);else DB.sales.push(record); DB.nextIds[type]++; saveDB(DB); closeModal(); toast('Saved!'); renderPage(currentPage);
+}
+
+function openVoucherModal(type) {
+  var isP=type==='payment'; var label=isP?'Payment':'Receipt'; var prefix=isP?'PAY':'RCT'; var voucherNo=prefix+'-'+String(DB.nextIds[type]).padStart(3,'0'); var today=new Date().toISOString().split('T')[0];
+  var pOpts=''; DB.parties.forEach(function(p){pOpts+='<option value="'+p.id+'">'+p.name+'</option>';});
+  openModal('<div style="padding:24px"><div style="font-weight:700;font-size:18px;margin-bottom:20px"><i class="fas fa-'+(isP?'arrow-right-from-bracket':'arrow-right-to-bracket')+'" style="color:'+(isP?'var(--gold)':'var(--green-l)')+';margin-right:8px"></i>New '+label+'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px"><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Voucher No.</label><input id="vVoucherNo" class="form-input mono" value="'+voucherNo+'" readonly></div><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Date (AD)</label><input id="vDate" type="date" class="form-input" value="'+today+'" onchange="updateBsHint(\'vDate\',\'vDateBs\')"><div id="vDateBs" class="bs-date"></div></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px"><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Party</label><select id="vParty" class="form-input"><option value="">-- Select --</option>'+pOpts+'</select></div><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Amount</label><input id="vAmount" type="number" class="form-input mono" min="0" value="0"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px"><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Mode</label><select id="vMode" class="form-input" onchange="toggleBankFields()"><option>Cash</option><option>Bank Transfer</option><option>Cheque</option></select></div><div id="bankField"><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Bank</label><input id="vBank" class="form-input"></div></div><div style="margin-bottom:16px"><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Remarks</label><input id="vRemarks" class="form-input"></div><div style="display:flex;gap:10px;justify-content:flex-end"><button onclick="closeModal()" class="btn btn-secondary">Cancel</button><button onclick="saveVoucher(\''+type+'\')" class="btn btn-primary"><i class="fas fa-save"></i>Save</button></div></div>');
+  updateBsHint('vDate','vDateBs');
+}
+
+function toggleBankFields() { var m=document.getElementById('vMode'); var b=document.getElementById('bankField'); if(b) b.style.opacity= (m&&m.value==='Cash')?'0.4':'1'; }
+
+function saveVoucher(type) {
+  var isP=type==='payment'; var date=document.getElementById('vDate').value; var partyId=parseInt(document.getElementById('vParty').value); var amount=parseFloat(document.getElementById('vAmount').value)||0;
+  if(!date||!partyId||amount<=0){toast('Fill all fields correctly','error');return;}
+  var bankEl=document.getElementById('vBank'); var remEl=document.getElementById('vRemarks');
+  var record={id:DB.nextIds[type],voucherNo:document.getElementById('vVoucherNo').value,date:date,partyId:partyId,amount:amount,mode:document.getElementById('vMode').value,bankName:bankEl?bankEl.value:'',remarks:remEl?remEl.value:''};
+  if(isP)DB.payments.push(record);else DB.receipts.push(record); DB.nextIds[type]++; saveDB(DB); closeModal(); toast('Saved!'); renderPage(currentPage);
+}
+
+function viewTransaction(type, id) {
+  var data=type==='purchase'?DB.purchases.find(function(x){return x.id===id}):DB.sales.find(function(x){return x.id===id}); if(!data)return; var party=getParty(data.partyId); var rows='';
+  data.items.forEach(function(it,i){rows+='<tr><td>'+(i+1)+'</td><td>'+it.desc+'</td><td class="mono">'+it.qty+'</td><td class="mono">'+fmt(it.rate)+'</td><td class="mono">'+fmt(it.amt)+'</td><td>'+it.vatP+'%</td><td class="mono">'+fmt(it.vatAmt)+'</td><td class="mono" style="font-weight:600">'+fmt(it.amt+it.vatAmt)+'</td></tr>';});
+  var dateParts=data.date.split('-'); var bsDateStr=formatBsDate(adToBs(parseInt(dateParts[0]),parseInt(dateParts[1]),parseInt(dateParts[2])));
+  openModal('<div style="padding:24px"><div style="font-weight:800;font-size:20px;margin-bottom:20px">'+(type==='purchase'?'PURCHASE':'SALE')+' INVOICE</div><div style="background:var(--bg);border-radius:8px;padding:12px;margin-bottom:16px"><strong>'+party.name+'</strong> | PAN: '+party.pan+' | AD: '+fmtDate(data.date)+' | BS: '+bsDateStr+'</div><table class="data-table" style="margin-bottom:16px"><thead><tr><th>S.N.</th><th>Desc</th><th>Qty</th><th>Rate</th><th>Amt</th><th>VAT%</th><th>VAT</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table><div style="text-align:right;font-size:18px;font-weight:800">Grand Total: Rs. '+fmt(data.grandTotal)+'</div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px"><button onclick="closeModal()" class="btn btn-secondary">Close</button><button onclick="window.print()" class="btn btn-primary"><i class="fas fa-print"></i>Print</button></div></div>');
+}
+
+function viewVoucher(type, id) {
+  var data=type==='payment'?DB.payments.find(function(x){return x.id===id}):DB.receipts.find(function(x){return x.id===id}); if(!data)return; var party=getParty(data.partyId);
+  var dateParts=data.date.split('-'); var bsDateStr=formatBsDate(adToBs(parseInt(dateParts[0]),parseInt(dateParts[1]),parseInt(dateParts[2])));
+  openModal('<div style="padding:24px"><div style="font-weight:800;font-size:20px;margin-bottom:20px">'+(type==='payment'?'PAYMENT':'RECEIPT')+' VOUCHER</div><div style="background:var(--bg);border-radius:8px;padding:16px;margin-bottom:16px"><strong>'+party.name+'</strong> | PAN: '+party.pan+' | AD: '+fmtDate(data.date)+' | BS: '+bsDateStr+' | Mode: '+data.mode+'</div><div style="text-align:center;padding:24px;background:var(--bg);border-radius:8px;border:2px dashed var(--gold);margin-bottom:16px"><div style="color:var(--muted);font-size:12px">AMOUNT</div><div class="mono" style="font-size:32px;font-weight:800;color:var(--gold)">Rs. '+fmt(data.amount)+'</div></div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px"><button onclick="closeModal()" class="btn btn-secondary">Close</button><button onclick="window.print()" class="btn btn-primary"><i class="fas fa-print"></i>Print</button></div></div>');
+}
+
+function deleteTransaction(type, id) { openModal('<div style="padding:24px;text-align:center"><div style="font-weight:700;font-size:18px;margin-bottom:20px">Confirm Delete?</div><div style="display:flex;gap:10px;justify-content:center"><button onclick="closeModal()" class="btn btn-secondary">Cancel</button><button onclick="confirmDelete(\''+type+'\','+id+')" class="btn btn-primary" style="background:var(--accent2)"><i class="fas fa-trash"></i>Delete</button></div></div>'); }
+function confirmDelete(type, id) { var arr={purchase:DB.purchases,sale:DB.sales,payment:DB.payments,receipt:DB.receipts}[type]; if(arr){var idx=arr.findIndex(function(x){return x.id===id});if(idx>-1)arr.splice(idx,1);} saveDB(DB);closeModal();toast('Deleted');renderPage(currentPage); }
+
+function openPartyModal(id) {
+  var party=id?DB.parties.find(function(p){return p.id===id}):null; var isEdit=!!party;
+  openModal('<div style="padding:24px"><div style="font-weight:700;font-size:18px;margin-bottom:20px">'+(isEdit?'Edit':'New')+' Party</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px"><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Name</label><input id="pName" class="form-input" value="'+(party?party.name:'')+'"></div><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">PAN</label><input id="pPan" class="form-input mono" value="'+(party?party.pan:'')+'"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px"><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Address</label><input id="pAddr" class="form-input" value="'+(party?party.address:'')+'"></div><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Phone</label><input id="pPhone" class="form-input" value="'+(party?party.phone:'')+'"></div></div><div style="margin-bottom:16px"><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Type</label><select id="pType" class="form-input"><option value="both" '+(party&&party.type==='both'?'selected':'')+'>Both</option><option value="supplier" '+(party&&party.type==='supplier'?'selected':'')+'>Supplier</option><option value="customer" '+(party&&party.type==='customer'?'selected':'')+'>Customer</option></select></div><div style="display:flex;gap:10px;justify-content:flex-end"><button onclick="closeModal()" class="btn btn-secondary">Cancel</button><button onclick="saveParty('+(id||0)+')" class="btn btn-primary"><i class="fas fa-save"></i>Save</button></div></div>');
+}
+
+function saveParty(editId) {
+  var name=document.getElementById('pName').value.trim(); var pan=document.getElementById('pPan').value.trim(); if(!name||!pan){toast('Name/PAN required','error');return;}
+  if(editId){var p=DB.parties.find(function(x){return x.id===editId});if(p){p.name=name;p.pan=pan;p.address=document.getElementById('pAddr').value;p.phone=document.getElementById('pPhone').value;p.type=document.getElementById('pType').value;}}
+  else{DB.parties.push({id:DB.nextIds.party++,name:name,pan:pan,address:document.getElementById('pAddr').value,phone:document.getElementById('pPhone').value,type:document.getElementById('pType').value});}
+  saveDB(DB);closeModal();toast('Saved!');renderPage(currentPage);
+}
+
+function deleteParty(id) { DB.parties=DB.parties.filter(function(p){return p.id!==id}); saveDB(DB); toast('Deleted'); renderPage(currentPage); }
+
+function openProductModal(id) {
+  var prod=id?DB.products.find(function(p){return p.id===id}):null;
+  openModal('<div style="padding:24px"><div style="font-weight:700;font-size:18px;margin-bottom:20px">'+(prod?'Edit':'New')+' Product</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px"><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Name</label><input id="prName" class="form-input" value="'+(prod?prod.name:'')+'"></div><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Unit</label><select id="prUnit" class="form-input"><option '+(prod&&prod.unit==='Pcs'?'selected':'')+'>Pcs</option><option '+(prod&&prod.unit==='Kg'?'selected':'')+'>Kg</option><option '+(prod&&prod.unit==='Meter'?'selected':'')+'>Meter</option></select></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px"><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">VAT</label><select id="prVat" class="form-input"><option value="13" '+(prod&&prod.vatRate===13?'selected':'')+'>13%</option><option value="0" '+(prod&&prod.vatRate===0?'selected':'')+'>0%</option></select></div><div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Price</label><input id="prPrice" type="number" class="form-input mono" value="'+(prod?prod.price:0)+'"></div></div><div style="display:flex;gap:10px;justify-content:flex-end"><button onclick="closeModal()" class="btn btn-secondary">Cancel</button><button onclick="saveProduct('+(id||0)+')" class="btn btn-primary"><i class="fas fa-save"></i>Save</button></div></div>');
+}
+
+function saveProduct(editId) {
+  var name=document.getElementById('prName').value.trim(); if(!name){toast('Name required','error');return;}
+  if(editId){var p=DB.products.find(function(x){return x.id===editId});if(p){p.name=name;p.unit=document.getElementById('prUnit').value;p.vatRate=parseInt(document.getElementById('prVat').value);p.price=parseFloat(document.getElementById('prPrice').value)||0;}}
+  else{DB.products.push({id:DB.nextIds.product++,name:name,unit:document.getElementById('prUnit').value,vatRate:parseInt(document.getElementById('prVat').value),price:parseFloat(document.getElementById('prPrice').value)||0});}
+  saveDB(DB);closeModal();toast('Saved!');renderPage(currentPage);
+}
+
+function deleteProduct(id) { DB.products=DB.products.filter(function(p){return p.id!==id}); saveDB(DB); toast('Deleted'); renderPage(currentPage); }
+
+// ====== INIT ======
+var todayAd = new Date();
+document.getElementById('sysDateAD').textContent = todayAd.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' });
+document.getElementById('sysDateBS').textContent = formatBsDate(adToBs(todayAd.getFullYear(), todayAd.getMonth()+1, todayAd.getDate())) + ' BS';
+
+renderPage('dashboard');
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeModal(); });
+</script>
+</body>
+</html>
